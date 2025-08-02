@@ -1,0 +1,54 @@
+// Use DBML to define your database structure
+// Docs: https://dbml.dbdiagram.io/docs
+
+// -> https://dbdiagram.io/d <- paste text below at this link
+
+Table users {
+  id integer [primary key]
+  username varchar [not null, unique]
+  password varchar [not null]
+  created_at timestamp [not null]
+  currency varchar [not null]
+
+  indexes {
+    username [type: hash] // fast username lookups
+  }
+}
+
+Table categories {
+  id integer [primary key]
+  user_id integer [not null]
+  name varchar [not null]
+  parent_id integer [null]
+
+  indexes {
+    (user_id, name) [unique, name: 'user_category_name_unique'] // prevent duplicate category names per user
+    parent_id [name: 'category_parent_idx'] // for hierarchical queries
+    (user_id, parent_id) [name: 'user_parent_idx'] // for finding all subcategories
+  }
+}
+
+Table expenses {
+  id integer [primary key]
+  amount decimal(10,2) [not null]
+  note varchar [null]
+  category_id integer [not null]
+  user_id integer [not null]
+  loan bool [default: false]
+  cached_day timestamp [not null]
+  cached_month timestamp [not null, note: 'derived from cached_day']
+
+  indexes {
+    user_id [name: 'expenses_user_idx'] // basic user lookups
+    (user_id, cached_month) [name: 'user_monthly_expenses'] // monthly reports
+    (user_id, cached_day) [name: 'user_daily_expenses'] // daily reports
+    (user_id, category_id) [name: 'user_category_expenses'] // category analysis
+    (user_id, category_id, cached_month) [name: 'user_category_monthly'] // monthly by category
+    (user_id, loan) [name: 'user_loan_expenses'] // loan tracking
+  }
+}
+
+Ref user_expenses: expenses.user_id > users.id [on delete: cascade]
+Ref user_categories: categories.user_id > users.id [on delete: cascade]
+Ref category_parent: categories.parent_id > categories.id [on delete: restrict]
+Ref expense_category: expenses.category_id > categories.id [on delete: restrict]
